@@ -766,7 +766,16 @@ class Document
             remoteImages: $this->remoteImages(),
             timezone: $this->services->timezone(),
             warn: $this->services->pdf->warn(...),
+            maxPixels: $this->maxPixels(),
         );
+    }
+
+    /** Config "images.max_pixels": a whole number, or null for no limit. */
+    private function maxPixels(): ?int
+    {
+        $max = $this->config('images.max_pixels', DocContext::MAX_PIXELS);
+
+        return $max === null || $max === '' ? null : max(1, (int) $max);
     }
 
     /** Config "images.remote": true, false, or hosts as a list or a comma-separated string. */

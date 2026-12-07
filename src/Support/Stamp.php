@@ -11,8 +11,11 @@ namespace BiztechEG\EasyPdfWord\Support;
  */
 final class Stamp
 {
-    /** The PDF stamp is redrawn at this resolution. */
+    /** The PDF stamp is redrawn at this resolution, or lower for a large one. */
     private const DPI = 300;
+
+    /** The most pixels the redrawn stamp may have: about 64 MB while it is drawn. */
+    private const MAX_CANVAS_PIXELS = 16_000_000;
 
     /** Sizes and offsets are kept within a page. */
     private const MAX_MM = 300;
@@ -59,17 +62,25 @@ final class Stamp
      * transparent space before and above it. A background stays inside its
      * cell, so what an offset moves past the cell's edge is cut off.
      *
-     * @return array{uri: string, width: float, height: float}|null the PNG as a data URI, and its size in mm
+     * @return array{uri: string, width: float, height: float, dpi: int}|null the PNG as a data URI, its size in mm and its resolution
      */
     public static function forPdf(string $bytes, array $box, bool $rtl): ?array
     {
+        // A stamp with a long offset is a large canvas: its resolution comes down so it stays small.
+        $areaMm = max(1.0, ($box['width'] + max(0.0, $box['start'])) * ($box['height'] + max(0.0, $box['down'])));
+        $dpi = (int) min(self::DPI, floor(sqrt(self::MAX_CANVAS_PIXELS / $areaMm) * 25.4));
+
+        if ($dpi < 1) {
+            return null;
+        }
+
         $source = @imagecreatefromstring($bytes);
 
         if ($source === false) {
             return null;
         }
 
-        $px = fn (float $mm) => (int) round($mm * self::DPI / 25.4);
+        $px = fn (float $mm) => (int) round($mm * $dpi / 25.4);
         [$width, $height, $start, $down] = [$px($box['width']), $px($box['height']), $px($box['start']), $px($box['down'])];
         $canvasWidth = $width + $start;
         $canvasHeight = $height + $down;
@@ -92,8 +103,9 @@ final class Stamp
 
         return [
             'uri' => 'data:image/png;base64,'.base64_encode($png),
-            'width' => $canvasWidth * 25.4 / self::DPI,
-            'height' => $canvasHeight * 25.4 / self::DPI,
+            'width' => $canvasWidth * 25.4 / $dpi,
+            'height' => $canvasHeight * 25.4 / $dpi,
+            'dpi' => $dpi,
         ];
     }
 
@@ -102,6 +114,6 @@ final class Stamp
     {
         // mPDF sizes a cell background by its resolution, browsers by background-size.
         return "background-image: url('".$stamp['uri']."'); background-repeat: no-repeat; background-position: ".($rtl ? '100%' : '0').' 0; '
-            .'background-image-resolution: '.self::DPI.'dpi; background-size: '.round($stamp['width'], 2).'mm '.round($stamp['height'], 2).'mm;';
+            .'background-image-resolution: '.($stamp['dpi'] ?? self::DPI).'dpi; background-size: '.round($stamp['width'], 2).'mm '.round($stamp['height'], 2).'mm;';
     }
 }

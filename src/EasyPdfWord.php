@@ -102,6 +102,8 @@ final class EasyPdfWord
                 // Folders local images (logo, signature, stamp) may come from; [] allows none, null any folder.
                 'paths' => [],
                 'remote' => false,
+                // The most pixels an image may have: bigger ones are left out with a warning. null for no limit.
+                'max_pixels' => 25_000_000,
             ],
             'word' => [
                 'font' => 'Arial',

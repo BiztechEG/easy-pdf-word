@@ -36,6 +36,12 @@ final class HtmlSanitizer
     /** The largest colspan and rowspan. */
     public const MAX_SPAN = 20;
 
+    /**
+     * Images kept; the others are dropped before their source is checked,
+     * so a block cannot make the server fetch or decode thousands of them.
+     */
+    public const MAX_IMAGES = 100;
+
     /** Tags kept, with the attributes each one may have besides style and dir. */
     private const TAGS = [
         'p' => [], 'br' => [], 'h1' => [], 'h2' => [], 'h3' => [], 'h4' => [],
@@ -76,6 +82,9 @@ final class HtmlSanitizer
     /** @var array<string, true> the limits already reported in this call */
     private array $reported = [];
 
+    /** Images kept so far in this call. */
+    private int $images = 0;
+
     /**
      * @param  Closure(string): ?string|null  $image  checks each image source and returns the one to use, or null
      *                                                 to drop the image; by default http(s) URLs and PNG, JPEG, GIF and
@@ -94,6 +103,7 @@ final class HtmlSanitizer
     public function sanitize(string $html): string
     {
         $this->reported = [];
+        $this->images = 0;
 
         if (strlen($html) > self::MAX_BYTES) {
             $html = mb_strcut($html, 0, self::MAX_BYTES, 'UTF-8');
@@ -298,6 +308,12 @@ final class HtmlSanitizer
             return null;
         }
 
+        if ($this->images >= self::MAX_IMAGES) {
+            $this->report('images', 'it has more than '.self::MAX_IMAGES.' images');
+
+            return null;
+        }
+
         $src = ($this->image)($value);
 
         if ($src === null || $src === '') {
@@ -305,6 +321,8 @@ final class HtmlSanitizer
 
             return null;
         }
+
+        $this->images++;
 
         return $src;
     }

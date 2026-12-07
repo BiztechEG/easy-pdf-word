@@ -258,4 +258,18 @@ class WordRichTextTest extends TestCase
         $this->assertCount(1, $this->warnings);
         $this->assertStringStartsWith('easy-pdf-word: rich text could not be written to Word, so its text was written instead:', $this->warnings[0]);
     }
+
+    public function test_a_small_image_with_huge_dimensions_is_left_out_before_it_is_decoded(): void
+    {
+        // 1 KB, but GD would take about 400 MB to decode it, outside PHP's memory_limit.
+        $bomb = 'data:image/bmp;base64,'.base64_encode(ImageSourceTest::bmpBomb(20000, 20000));
+        $start = microtime(true);
+
+        $parts = self::parts($this->docs()->make()->richText('<p>قبل<img src="'.$bomb.'">بعد</p>'));
+
+        $this->assertLessThan(5.0, microtime(true) - $start);
+        $this->assertSame([], array_filter(array_keys($parts), fn ($name) => str_starts_with($name, 'word/media/')));
+        $this->assertStringContainsString('قبل', $parts['word/document.xml']);
+        $this->assertCount(1, array_filter($this->warnings, fn ($w) => str_contains($w, 'images.max_pixels')));
+    }
 }

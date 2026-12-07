@@ -4,6 +4,12 @@ All notable changes to `biztecheg/easy-pdf-word` are documented here. The format
 
 ## [Unreleased]
 
+### Security
+
+- Images with more pixels than the new `images.max_pixels` setting (25 million by default) are left out with a warning, before an engine or GD decodes them. The size is read from the image's header. A 1 KB BMP or a 1 MB PNG can say it is 20000 x 20000 pixels; decoding it took 400 MB to 2.7 GB, and GD's memory is outside PHP's `memory_limit`, so rich text, a cell overlay or a watermark image from user data could take the server's memory. `null` turns the limit off.
+- A rich-text block keeps at most 100 images (`HtmlSanitizer::MAX_IMAGES`); the others are dropped before their source is checked, so one block cannot make the server fetch or decode thousands of them.
+- A cell overlay's stamp is redrawn at a lower resolution when its size and offset would make a canvas over 16 million pixels (a 600 x 600 mm canvas at 300 dpi was 200 MB while drawn). Usual stamps keep 300 dpi.
+
 ## [1.5.0] - 2026-10-28
 
 ### Added

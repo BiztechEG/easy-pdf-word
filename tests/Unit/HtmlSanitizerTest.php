@@ -36,9 +36,14 @@ class HtmlSanitizerTest extends TestCase
 
     public function test_removes_scripts_and_embedded_content_with_what_is_inside(): void
     {
-        foreach (['script', 'style', 'iframe', 'object', 'embed', 'template', 'svg', 'math'] as $tag) {
+        foreach (['script', 'style', 'iframe', 'object', 'template', 'svg', 'math'] as $tag) {
             $this->assertSame('<p>before after</p>', $this->clean("<p>before <{$tag}>inside</{$tag}>after</p>"), $tag);
         }
+
+        // <embed> holds nothing: libxml2 2.14 and later parse HTML as browsers do,
+        // and keep the text after it as text, as a browser shows it; older
+        // versions put that text inside the element and drop it with it.
+        $this->assertContains($this->clean('<p>before <embed src="x.swf">inside</embed>after</p>'), ['<p>before after</p>', '<p>before insideafter</p>']);
 
         $this->assertSame('<p>a</p>', $this->clean('<p>a<script>document.write("<b>x</b>")</script></p>'));
     }
@@ -330,5 +335,25 @@ class HtmlSanitizerTest extends TestCase
             'a table in a table' => ['<table><tr><td><table><tr><td>x</td></tr></table></td></tr></table>'],
             'text in a table' => ['<table>loose<tr>text<td>x</td></tr></table>'],
         ];
+    }
+
+    public function test_images_after_the_hundredth_are_dropped_before_their_source_is_checked(): void
+    {
+        $checked = 0;
+        $image = function (string $src) use (&$checked): string {
+            $checked++;
+
+            return $src;
+        };
+
+        $html = $this->clean(str_repeat('<img src="https://example.com/a.png">', 150), $image);
+
+        $this->assertSame(HtmlSanitizer::MAX_IMAGES, substr_count($html, '<img'));
+        $this->assertSame(HtmlSanitizer::MAX_IMAGES, $checked, 'The others are never fetched.');
+        $this->assertContains('easy-pdf-word: rich text was cut: it has more than 100 images.', $this->warnings);
+
+        // Images the check drops do not count toward the limit.
+        $kept = $this->clean(str_repeat('<img src="https://bad.example/a.png">', 120).'<img src="https://good.example/a.png">', fn (string $src) => str_contains($src, 'good') ? $src : null);
+        $this->assertSame(1, substr_count($kept, '<img'));
     }
 }
