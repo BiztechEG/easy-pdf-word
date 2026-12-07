@@ -36,9 +36,14 @@ class HtmlSanitizerTest extends TestCase
 
     public function test_removes_scripts_and_embedded_content_with_what_is_inside(): void
     {
-        foreach (['script', 'style', 'iframe', 'object', 'embed', 'template', 'svg', 'math'] as $tag) {
+        foreach (['script', 'style', 'iframe', 'object', 'template', 'svg', 'math'] as $tag) {
             $this->assertSame('<p>before after</p>', $this->clean("<p>before <{$tag}>inside</{$tag}>after</p>"), $tag);
         }
+
+        // <embed> holds nothing: libxml2 2.14 and later parse HTML as browsers do,
+        // and keep the text after it as text, as a browser shows it; older
+        // versions put that text inside the element and drop it with it.
+        $this->assertContains($this->clean('<p>before <embed src="x.swf">inside</embed>after</p>'), ['<p>before after</p>', '<p>before insideafter</p>']);
 
         $this->assertSame('<p>a</p>', $this->clean('<p>a<script>document.write("<b>x</b>")</script></p>'));
     }
