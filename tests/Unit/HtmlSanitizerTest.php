@@ -331,4 +331,24 @@ class HtmlSanitizerTest extends TestCase
             'text in a table' => ['<table>loose<tr>text<td>x</td></tr></table>'],
         ];
     }
+
+    public function test_images_after_the_hundredth_are_dropped_before_their_source_is_checked(): void
+    {
+        $checked = 0;
+        $image = function (string $src) use (&$checked): string {
+            $checked++;
+
+            return $src;
+        };
+
+        $html = $this->clean(str_repeat('<img src="https://example.com/a.png">', 150), $image);
+
+        $this->assertSame(HtmlSanitizer::MAX_IMAGES, substr_count($html, '<img'));
+        $this->assertSame(HtmlSanitizer::MAX_IMAGES, $checked, 'The others are never fetched.');
+        $this->assertContains('easy-pdf-word: rich text was cut: it has more than 100 images.', $this->warnings);
+
+        // Images the check drops do not count toward the limit.
+        $kept = $this->clean(str_repeat('<img src="https://bad.example/a.png">', 120).'<img src="https://good.example/a.png">', fn (string $src) => str_contains($src, 'good') ? $src : null);
+        $this->assertSame(1, substr_count($kept, '<img'));
+    }
 }
