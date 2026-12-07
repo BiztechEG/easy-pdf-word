@@ -112,6 +112,24 @@ class CellOverlayTest extends TestCase
         $this->assertNull(Stamp::forPdf($bytes, ['start' => -40] + $box, true));
     }
 
+    public function test_a_large_stamp_canvas_is_drawn_at_a_lower_resolution(): void
+    {
+        $bytes = (string) file_get_contents(self::$stamp);
+        $box = Stamp::measure(['width' => 300, 'height' => 300, 'stretch' => true, 'offset' => [300, 300]], $bytes);
+
+        $stamp = Stamp::forPdf($bytes, $box, false);
+        $png = imagecreatefromstring(base64_decode(substr($stamp['uri'], strlen('data:image/png;base64,'))));
+
+        // 600 x 600 mm at 300 dpi would be 7087 x 7087 pixels (200 MB while drawn).
+        $this->assertLessThanOrEqual(16_000_000, imagesx($png) * imagesy($png));
+        $this->assertLessThan(300, $stamp['dpi']);
+        $this->assertEqualsWithDelta(600.0, $stamp['width'], 1.0);
+        $this->assertStringContainsString('background-image-resolution: '.$stamp['dpi'].'dpi', Stamp::css($stamp, false));
+
+        // A usual stamp keeps 300 dpi.
+        $this->assertSame(300, Stamp::forPdf($bytes, Stamp::measure(['width' => 35, 'offset' => [10, 2]], $bytes), false)['dpi']);
+    }
+
     public function test_pdf_cell_background_from_the_start_side(): void
     {
         $ar = $this->signature()->toHtml();
