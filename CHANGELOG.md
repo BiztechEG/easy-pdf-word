@@ -4,6 +4,8 @@ All notable changes to `biztecheg/easy-pdf-word` are documented here. The format
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-07
+
 ### Security
 
 - Images with more pixels than the new `images.max_pixels` setting (25 million by default) are left out with a warning, before an engine or GD decodes them. The size is read from the image's header. A 1 KB BMP or a 1 MB PNG can say it is 20000 x 20000 pixels; decoding it took 400 MB to 2.7 GB, and GD's memory is outside PHP's `memory_limit`, so rich text, a cell overlay or a watermark image from user data could take the server's memory. `null` turns the limit off.
