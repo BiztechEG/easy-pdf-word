@@ -302,6 +302,12 @@ $docs = EasyPdfWord::create(['temp_dir' => __DIR__.'/storage/tmp']);
 
 The folder is created when missing. mPDF keeps its own setting, `pdf.drivers.mpdf.temp_dir`, which by default is already a folder only your system user can open.
 
+An image of a few kilobytes can say it is 20000 x 20000 pixels. Decoding it takes gigabytes, and GD's memory is not counted against PHP's `memory_limit`, so one such image in user data could take the server's memory. Images with more than `images.max_pixels` pixels (25 million by default, a 6000 x 4000 photo) are left out with a warning before anything decodes them; set it lower for small servers, or to `null` for no limit:
+
+```php
+$docs = EasyPdfWord::create(['images' => ['max_pixels' => 12_000_000]]);
+```
+
 ## License
 
 MIT. The bundled fonts are under the SIL Open Font License (see `resources/fonts`). mPDF, an optional engine, is GPL-2.0.
