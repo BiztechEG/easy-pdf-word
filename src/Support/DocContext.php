@@ -27,7 +27,17 @@ class DocContext
         private readonly bool|array $remoteImages = false,
         private readonly ?string $timezone = null,
         private readonly ?Closure $warn = null,
+        private readonly ?int $maxPixels = self::MAX_PIXELS,
     ) {}
+
+    /**
+     * The default most pixels an image may have (config "images.max_pixels").
+     * Engines and GD decode an image to 4 bytes a pixel, and GD's memory is
+     * not counted against PHP's memory_limit: a 1 KB image can say it is
+     * 20000 x 20000 pixels and take 1.6 GB. 25 million pixels is a 6000 x
+     * 4000 photo, about 100 MB decoded.
+     */
+    public const MAX_PIXELS = 25_000_000;
 
     public function isRtl(): bool
     {
@@ -324,6 +334,7 @@ class DocContext
      * Only image files inside the allowed folders (config "images.paths")
      * are read, so a path in user data cannot pull in other files. URLs are
      * fetched only when "images.remote" allows them (true, or their host).
+     * Images with more pixels than "images.max_pixels" are left out.
      */
     public function image(?string $source): ?string
     {
@@ -335,7 +346,7 @@ class DocContext
         // follow the references inside an SVG labelled as a PNG. So the
         // content is checked and the URI rebuilt with its real type.
         if (str_starts_with($source, 'data:')) {
-            return str_starts_with(strtolower($source), 'data:image/') ? self::dataUri(self::dataUriContent($source)) : null;
+            return str_starts_with(strtolower($source), 'data:image/') ? $this->checked($source, self::dataUriContent($source)) : null;
         }
 
         // Fetched here for every engine: redirects are not followed (they could
@@ -370,7 +381,40 @@ class DocContext
             return null;
         }
 
+        if (($size = $this->oversized($content)) !== null) {
+            return $this->leftOut($source, $size);
+        }
+
         return 'data:'.$mime.';base64,'.base64_encode($content);
+    }
+
+    /** Image bytes as a data URI, unless they are not a safe image or have too many pixels. */
+    private function checked(string $source, string $content): ?string
+    {
+        if (($size = $this->oversized($content)) !== null) {
+            return $this->leftOut($source, $size);
+        }
+
+        return self::dataUri($content);
+    }
+
+    /**
+     * Why the image is too large, or null. The size is read from the
+     * image's header, so nothing is decoded to find out.
+     */
+    private function oversized(string $content): ?string
+    {
+        if ($this->maxPixels === null) {
+            return null;
+        }
+
+        $size = @getimagesizefromstring($content);
+
+        if (! $size || $size[0] * $size[1] <= $this->maxPixels) {
+            return null;
+        }
+
+        return "it is {$size[0]} x {$size[1]} pixels, more than the images.max_pixels setting ({$this->maxPixels})";
     }
 
     /** Tells the developer about something left out of the document (the PHP error log by default). */
@@ -398,7 +442,7 @@ class DocContext
             'http' => ['timeout' => 10, 'follow_location' => 0, 'max_redirects' => 0],
         ]), 0, 10 * 1024 * 1024);
 
-        return is_string($content) ? self::dataUri($content) : null;
+        return is_string($content) ? $this->checked($url, $content) : null;
     }
 
     /** Image bytes as a data URI of their real type, or null when they are not a safe image. */
