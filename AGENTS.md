@@ -59,7 +59,8 @@ byte-identical this way.
 - **Commits are authored as BizTech**: before committing run
   `git config user.name "BizTech"` and
   `git config user.email "28879302+amrsoft13@users.noreply.github.com"`.
-  No `Co-Authored-By: Claude` / `Claude-Session` trailers in commit messages.
+  No co-author or session trailers in commit messages, and no mention of
+  the tools used in commits, PRs or comments. PRs and comments are in English.
   Amending must keep BizTech as committer too.
 - **Many small commits**, one per logical change; never one big commit.
 - **Branch every PR from `main`**; no stacked PRs (they get merged into their
